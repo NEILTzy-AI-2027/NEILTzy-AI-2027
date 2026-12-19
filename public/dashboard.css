@@ -461,3 +461,7 @@ body{
  .nd-top-brand{gap:6px}
  .nd-top-brand>img{width:22px;height:24px}
 }
+
+
+/* NEILTzy AI 4K dashboard hero banner */
+.nd-image-banner{position:relative;width:100%;height:clamp(190px,25vw,340px);margin:0 0 26px;overflow:hidden;border:1px solid #2768a866;border-radius:20px;background:#050a14;box-shadow:0 20px 55px #0008,0 0 32px #147bdf20;isolation:isolate}.nd-image-banner>img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 48%;}.nd-image-banner-shade{position:absolute;inset:0;background:linear-gradient(90deg,#030916a8 0%,#06142a35 45%,transparent 78%),linear-gradient(0deg,#03091680,transparent 48%);pointer-events:none}.nd-image-banner-caption{position:absolute;left:clamp(18px,3vw,34px);bottom:clamp(16px,3vw,30px);display:grid;gap:7px;text-shadow:0 2px 15px #000}.nd-image-banner-caption small{font-size:9px;font-weight:800;letter-spacing:2px;color:#83e6f3}.nd-image-banner-caption strong{font:600 clamp(18px,2.5vw,29px)/1.1 'Space Grotesk';color:#fff;letter-spacing:-.5px}@media(max-width:700px){.nd-image-banner{height:190px;border-radius:14px;margin-bottom:20px}.nd-image-banner>img{object-position:48% center}.nd-image-banner-caption{left:15px;bottom:14px}.nd-image-banner-caption strong{max-width:240px}}
