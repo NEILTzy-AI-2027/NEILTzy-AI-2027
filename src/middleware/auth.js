@@ -26,10 +26,13 @@ export async function authenticateRequest(request, env) {
     };
   }
 
-  const authorization =
-    request.headers.get("Authorization");
+  const authorization = request.headers.get("Authorization");
+  const cookieHeader = request.headers.get("Cookie") || "";
+  const cookie = cookieHeader.split(";").map(part => part.trim()).find(part => part.startsWith("nt_session="));
+  const cookieToken = cookie ? decodeURIComponent(cookie.slice("nt_session=".length)) : "";
+  const token = authorization?.startsWith("Bearer ") ? authorization.slice(7).trim() : cookieToken;
 
-  if (!authorization?.startsWith("Bearer ")) {
+  if (!token) {
     return {
       authenticated: false,
       response: Response.json(
@@ -41,8 +44,6 @@ export async function authenticateRequest(request, env) {
       )
     };
   }
-
-  const token = authorization.slice(7).trim();
 
   if (!/^[a-f0-9]{64}$/i.test(token)) {
     return {

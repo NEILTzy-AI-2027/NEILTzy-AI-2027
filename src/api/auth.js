@@ -113,7 +113,15 @@ async function handleGithubOAuth(request, env) {
 }
 
 function json(data, status = 200) {
-  return Response.json(data, { status });
+  return Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
+}
+function sessionCookie(token, maxAge = SESSION_DAYS * 86400) {
+  return `nt_session=${encodeURIComponent(token)}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${maxAge}`;
+}
+function sessionResponse(data, status = 200) {
+  const response = json(data, status);
+  if (data && data.token) response.headers.append("Set-Cookie", sessionCookie(data.token));
+  return response;
 }
 function normalizeEmail(email) {
   return String(email || "").trim().toLowerCase();
@@ -255,21 +263,23 @@ export async function handleAuth(request, env) {
       const session = await createSession(env, user);
       const developerEmails = String(env.DEVELOPER_EMAILS || "").split(",").map(normalizeEmail).filter(Boolean);
       const isDeveloper = developerEmails.includes(normalizeEmail(user.email));
-      return json({ success: true, ...session, isDeveloper, role: isDeveloper ? "developer" : "user" });
+      return sessionResponse({ success: true, ...session, isDeveloper, role: isDeveloper ? "developer" : "user" });
     }
 
     if (action === "logout") {
-      const token = String(body.token || "");
+      const token = String(body.token || cookieValue(request, "nt_session") || "");
       if (!/^[a-f0-9]{64}$/i.test(token)) {
         return json({ success: false, error: "Token sesi tidak valid." }, 401);
       }
       const tokenHash = await hashToken(token);
       await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(tokenHash).run();
-      return json({ success: true, message: "Sesi berhasil diakhiri." });
+      const response = json({ success: true, message: "Sesi berhasil diakhiri." });
+      response.headers.append("Set-Cookie", sessionCookie("", 0));
+      return response;
     }
 
     if (action === "session" || action === "heartbeat") {
-      const token = String(body.token || "");
+      const token = String(body.token || cookieValue(request, "nt_session") || "");
       if (!/^[a-f0-9]{64}$/i.test(token)) return json({ success: false, error: "Sesi tidak valid." }, 401);
       const tokenHash = await hashToken(token);
       const now = new Date().toISOString();
@@ -314,7 +324,7 @@ export async function handleAuth(request, env) {
         VALUES (?, ?, ?, ?, ?, ?)
       `).bind(id, name, email, passwordHash, toHex(salt), new Date().toISOString()).run();
       const session = await createSession(env, { id, name, email });
-      return json({ success: true, message: "Registrasi berhasil.", ...session }, 201);
+      return sessionResponse({ success: true, message: "Registrasi berhasil.", ...session }, 201);
     }
 
     if (action === "login") {
@@ -331,7 +341,7 @@ export async function handleAuth(request, env) {
       const calculated = await hashPassword(password, salt);
       if (!safeEqual(calculated, user.password_hash)) return json({ success: false, error: "Email atau kata sandi salah." }, 401);
       const session = await createSession(env, user);
-      return json({ success: true, ...session });
+      return sessionResponse({ success: true, ...session });
     }
 
     return json({ success: false, error: "Aksi autentikasi tidak dikenal." }, 400);
