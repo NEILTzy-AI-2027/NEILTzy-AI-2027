@@ -1441,16 +1441,37 @@ chatForm.addEventListener('submit', async (e) => {
     return window.turnstile&&turnstileWidgetId!==null
       ?(window.turnstile.getResponse(turnstileWidgetId)||""):"";
   }
+  function showCaptchaConfigurationState(fieldsValid){
+    if(!captchaContainer)return;
+    const target=document.getElementById("ntTurnstileWidget");
+    if(!target)return;
+    let notice=document.getElementById("ntTurnstileNotice");
+    if(!turnstileSiteKey){
+      if(!notice){
+        notice=document.createElement("p");
+        notice.id="ntTurnstileNotice";
+        notice.className="nt-auth-form-status";
+        notice.setAttribute("role","alert");
+        target.insertAdjacentElement("afterend",notice);
+      }
+      notice.textContent=fieldsValid
+        ?"CAPTCHA belum dikonfigurasi di server. Pendaftaran dinonaktifkan sementara; silakan hubungi administrator."
+        :"Lengkapi nama, email, dan seluruh aturan password untuk memuat CAPTCHA.";
+    }else if(notice){
+      notice.remove();
+    }
+  }
   function updateSubmitAvailability(){
     if(mode==="signup"){
-      // CAPTCHA appears only after name, email, and every password rule are valid.
       const fieldsValid=Boolean(nameInput.value.trim()&&emailLooksValid(emailInput.value.trim())&&passwordPolicy(passwordInput.value));
-      if(captchaContainer)captchaContainer.hidden=!(fieldsValid&&Boolean(turnstileSiteKey));
+      // Keep the CAPTCHA area visible at the final signup step even when its
+      // public site key is missing; never silently hide a broken security gate.
+      if(captchaContainer)captchaContainer.hidden=!fieldsValid;
+      showCaptchaConfigurationState(fieldsValid);
       if(fieldsValid&&turnstileSiteKey)renderTurnstile();
       const captchaValid=Boolean(turnstileSiteKey&&getCaptchaToken());
       submit.disabled=!(fieldsValid&&captchaValid);
     }else{
-      // Returning users signing in with email do not need CAPTCHA.
       if(captchaContainer)captchaContainer.hidden=true;
       submit.disabled=!(emailLooksValid(emailInput.value.trim())&&passwordInput.value.length>0);
     }
@@ -1584,16 +1605,26 @@ chatForm.addEventListener('submit', async (e) => {
   }
   function loadTurnstile(siteKey){
     turnstileSiteKey=siteKey||null;
-    if(captchaContainer)captchaContainer.hidden=true;
-    if(!turnstileSiteKey)return;
-    // Load the API in advance, but do not display/render a challenge until
-    // the signup fields and password policy have all passed validation.
+    if(!turnstileSiteKey){updateSubmitAvailability();return;}
     if(window.turnstile){updateSubmitAvailability();return;}
-    if(document.querySelector('script[data-neiltzy-turnstile]'))return;
+    const existingScript=document.querySelector('script[data-neiltzy-turnstile]');
+    if(existingScript){
+      existingScript.addEventListener("load",updateSubmitAvailability,{once:true});
+      existingScript.addEventListener("error",()=>{
+        const target=document.getElementById("ntTurnstileWidget");
+        if(target)target.textContent="CAPTCHA gagal dimuat. Periksa koneksi atau konfigurasi Cloudflare.";
+      },{once:true});
+      return;
+    }
     const script=document.createElement("script");
     script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
     script.async=true;script.defer=true;script.dataset.neiltzyTurnstile="true";
     script.onload=updateSubmitAvailability;
+    script.onerror=()=>{
+      const target=document.getElementById("ntTurnstileWidget");
+      if(target)target.textContent="CAPTCHA gagal dimuat. Periksa koneksi atau konfigurasi Cloudflare.";
+      updateSubmitAvailability();
+    };
     document.head.appendChild(script);
   }
   async function initialize(){
